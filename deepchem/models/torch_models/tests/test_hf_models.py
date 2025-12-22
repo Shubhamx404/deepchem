@@ -365,6 +365,7 @@ def test_load_molformer_model_from_hf_checkpoint(tmpdir):
     assert finetune_model.model.config.problem_type == 'regression'
     assert finetune_model.model.config.num_labels == 1
 
+
 @pytest.mark.hf
 def test_hf_model_generation(hf_tokenizer, smiles_regression_dataset):
     from transformers.models.auto import AutoModelForCausalLM, AutoConfig
