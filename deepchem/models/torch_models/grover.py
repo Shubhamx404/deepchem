@@ -404,15 +404,13 @@ class GroverModel(ModularTorchModel):
             output_types = ['prediction', 'loss']
         else:
             output_types = None
+        loss = self.get_loss_func()
         super().__init__(self.model,
                          self.components,
+                         loss=loss,
                          model_dir=self.model_dir,
                          output_types=output_types,
                          **kwargs)
-        # FIXME In the above step, we initialize modular torch model but
-        # something is missing here. The attribute loss from TorchModel gets assigned `loss_func`
-        # by super class initialization in ModularTorchModel but here we reinitialize it.
-        self.loss = self.get_loss_func()
 
     def build_components(self):
         """Builds components for grover pretraining and finetuning model.

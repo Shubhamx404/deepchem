@@ -7,6 +7,7 @@ import torch
 import torch.nn as nn
 from deepchem.models.torch_models.torch_model import TorchModel
 from deepchem.models.optimizers import LearningRateSchedule
+from deepchem.models.losses import Loss
 from deepchem.utils.typing import LossFn, OneOrMany
 
 logger = logging.getLogger(__name__)
@@ -67,7 +68,11 @@ class ModularTorchModel(TorchModel):
 
     """
 
-    def __init__(self, model: nn.Module, components: dict, **kwargs):
+    def __init__(self,
+                 model: nn.Module,
+                 components: dict,
+                 loss: Optional[Union[Loss, LossFn]] = None,
+                 **kwargs):
         """Create a ModularTorchModel.
 
         Parameters
@@ -77,13 +82,15 @@ class ModularTorchModel(TorchModel):
         components: dict
             A dictionary of the components of the model. The keys are the names of the
             components and the values are the components themselves.
+        loss: Optional[Union[Loss, LossFn]]
+            The loss function to use for the model. If None, the model's loss_func method is used.
         """
 
         self.model = model
         self.components = components
-        # FIXME self.loss_func is an incorrect argument for TorchModel.loss because
-        # it performs more than computing loss
-        super().__init__(self.model, self.loss_func, **kwargs)
+        if loss is None:
+            loss = self.loss_func
+        super().__init__(self.model, loss, **kwargs)
         self.model.to(self.device)
         self.components = {
             k: v.to(self.device) if isinstance(v, nn.Module) else v
