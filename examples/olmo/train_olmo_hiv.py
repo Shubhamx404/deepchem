@@ -5,6 +5,21 @@ import os
 import sys
 import torch
 import logging
+
+# Workaround for missing dgl in some deepchem versions
+# This prevents ModuleNotFoundError when importing deepchem.models.torch_models
+try:
+    import dgl
+except ImportError:
+    from unittest.mock import MagicMock
+    class MockDGL(MagicMock):
+        pass
+
+    # Mock the dgl module and DGLGraph class
+    dgl_mock = MockDGL()
+    dgl_mock.DGLGraph = MockDGL
+    sys.modules["dgl"] = dgl_mock
+
 import deepchem as dc
 from deepchem.molnet import load_hiv
 
