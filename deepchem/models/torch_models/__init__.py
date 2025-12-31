@@ -70,6 +70,7 @@ try:
     from deepchem.models.torch_models.molformer import MoLFormer
     from deepchem.models.torch_models.prot_bert import ProtBERT
     from deepchem.models.torch_models.oneformer import OneFormer
+    from deepchem.models.torch_models.olmo_model import OlmoModel
 
 except ModuleNotFoundError as e:
     logger.warning(f'Skipped loading modules with transformers dependency. {e}')
