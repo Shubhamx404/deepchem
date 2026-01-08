@@ -11,7 +11,7 @@ from deepchem.models.torch_models import TorchModel
 from deepchem.trans import Transformer, undo_transforms
 from deepchem.utils.typing import LossFn, OneOrMany
 from transformers.data.data_collator import DataCollatorForLanguageModeling
-from transformers.models.auto import AutoModel, AutoModelForSequenceClassification, AutoModelForMaskedLM, AutoModelForUniversalSegmentation
+from transformers.models.auto import AutoModel, AutoModelForSequenceClassification, AutoModelForMaskedLM, AutoModelForUniversalSegmentation, AutoModelForCausalLM
 
 logger = logging.getLogger(__name__)
 
@@ -238,6 +238,9 @@ class HuggingFaceModel(TorchModel):
             elif self.task == "universal_segmentation":
                 self.model = AutoModelForUniversalSegmentation.from_pretrained(
                     model_dir, trust_remote_code=True, **self.config)
+            elif self.task == "text-generation":
+                self.model = AutoModelForCausalLM.from_pretrained(
+                    model_dir, trust_remote_code=True, **self.config)
             else:
                 self.model = AutoModel.from_pretrained(model_dir,
                                                        trust_remote_code=True,
@@ -303,6 +306,11 @@ class HuggingFaceModel(TorchModel):
 
             inputs = {**tokens, 'labels': y}
             return inputs, y, w
+        elif self.task == 'text-generation':
+            for key, value in tokens.items():
+                tokens[key] = value.to(self.device)
+            inputs = {**tokens, 'labels': tokens['input_ids']}
+            return inputs, None, w
 
     def fit_generator(self,
                       generator: Iterable[Tuple[Any, Any, Any]],
@@ -562,6 +570,44 @@ class HuggingFaceModel(TorchModel):
             return final_results[0]
         else:
             return np.array(final_results)
+
+    def generate(self, inputs: Union[str, List[str]], **kwargs) -> List[str]:
+        """
+        Generates text using the model.
+
+        Parameters
+        ----------
+        inputs: Union[str, List[str]]
+            The input text or list of texts to generate from.
+        kwargs:
+            Additional arguments to pass to the model's generate method.
+            e.g. max_length, do_sample, num_return_sequences, etc.
+
+        Returns
+        -------
+        List[str]
+            The generated text.
+        """
+        self._ensure_built()
+        self.model.eval()
+
+        if isinstance(inputs, str):
+            inputs = [inputs]
+
+        # Tokenize
+        # Note: padding might be needed if batch size > 1
+        tokens = self.tokenizer(inputs, padding=True, return_tensors="pt")
+        for key, value in tokens.items():
+            tokens[key] = value.to(self.device)
+
+        # Generate
+        with torch.no_grad():
+            output_ids = self.model.generate(**tokens, **kwargs)
+
+        # Decode
+        generated_text = self.tokenizer.batch_decode(output_ids,
+                                                     skip_special_tokens=True)
+        return generated_text
 
     def fill_mask(self,
                   inputs: Union[str, List[str]],

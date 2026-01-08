@@ -364,3 +364,46 @@ def test_load_molformer_model_from_hf_checkpoint(tmpdir):
                                         from_hf_checkpoint=True)
     assert finetune_model.model.config.problem_type == 'regression'
     assert finetune_model.model.config.num_labels == 1
+
+
+@pytest.mark.hf
+def test_hf_model_generation(hf_tokenizer, smiles_regression_dataset):
+    from transformers.models.auto import AutoModelForCausalLM, AutoConfig
+    from deepchem.models.torch_models.hf_models import HuggingFaceModel
+
+    # Use a small config for testing
+    config = AutoConfig.from_pretrained('gpt2')
+    config.vocab_size = hf_tokenizer.vocab_size
+    config.n_layer = 1
+    config.n_head = 1
+    config.n_embd = 32
+    # Important: set pad_token_id for generation
+    config.pad_token_id = hf_tokenizer.pad_token_id
+    config.eos_token_id = hf_tokenizer.eos_token_id
+
+    model = AutoModelForCausalLM.from_config(config)
+
+    hf_model = HuggingFaceModel(model=model,
+                                tokenizer=hf_tokenizer,
+                                task='text-generation',
+                                device=torch.device('cpu'))
+
+    # Test fit
+    loss = hf_model.fit(smiles_regression_dataset, nb_epoch=1)
+    assert loss
+
+    # Test generation
+    prompt = "CN(c1ccccc1)"
+    generated = hf_model.generate(prompt, max_length=20)
+    assert isinstance(generated, list)
+    assert len(generated) == 1
+    assert isinstance(generated[0], str)
+    assert generated[0].startswith(prompt)
+
+    # Test batch generation
+    prompts = ["CN(c1ccccc1)", "CC[NH+](CC)"]
+    generated_batch = hf_model.generate(prompts, max_length=20)
+    assert isinstance(generated_batch, list)
+    assert len(generated_batch) == 2
+    assert generated_batch[0].startswith(prompts[0])
+    assert generated_batch[1].startswith(prompts[1])
